@@ -2,7 +2,9 @@ package com.automaticanywhere.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.LocalIndication
 import androidx.activity.compose.setContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
@@ -1039,7 +1041,7 @@ fun GradientButton(text: String, onClick: () -> Unit) {
 // ===== API =====
 suspend fun fetchApkRepos(): List<GitHubRepo> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
-    val url = "https://api.github.com/users/Automatic-Anywhere/repos?per_page=100
+    val url = "https://api.github.com/users/Automatic-Anywhere/repos?per_page=100"
     val request = Request.Builder()
         .url(url)
         .header("Accept", "application/vnd.github+json")
