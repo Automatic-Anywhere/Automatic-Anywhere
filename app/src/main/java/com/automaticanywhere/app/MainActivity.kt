@@ -2,15 +2,14 @@ package com.automaticanywhere.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.LocalIndication
 import androidx.activity.compose.setContent
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,13 +37,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -108,7 +110,6 @@ private fun gradientFor(name: String): List<Color> {
     return palettes[name.hashCode().and(0x7fffffff) % palettes.size]
 }
 
-// Kiểm tra repo có được cập nhật trong 7 ngày qua không
 private fun isRecentlyUpdated(updatedAt: String?): Boolean {
     if (updatedAt.isNullOrBlank()) return false
     return try {
@@ -221,7 +222,6 @@ fun AppRoot() {
                 Brush.verticalGradient(listOf(BgTop, BgMid, BgBottom))
             )
     ) {
-        // Vòng sáng trang trí phía trên
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -327,7 +327,6 @@ fun AppRoot() {
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
 
-                // Header số lượng
                 AnimatedVisibility(
                     visible = !loading && filteredRepos.isNotEmpty(),
                     enter = fadeIn(),
@@ -562,7 +561,6 @@ fun AppRoot() {
     }
 }
 
-// ===== Chấm nhấp nháy "online" =====
 @Composable
 fun PulsingDot() {
     val transition = rememberInfiniteTransition(label = "pulse")
@@ -583,7 +581,6 @@ fun PulsingDot() {
     )
 }
 
-// ===== Stat badge nhỏ =====
 @Composable
 fun SmallStatBadge(icon: String, text: String, color: Color) {
     Surface(
@@ -611,7 +608,6 @@ fun SmallStatBadge(icon: String, text: String, color: Color) {
     }
 }
 
-// ===== Shimmer loading grid =====
 @Composable
 fun ShimmerGrid() {
     val transition = rememberInfiniteTransition(label = "shimmer")
@@ -654,7 +650,6 @@ fun ShimmerGrid() {
     }
 }
 
-// ===== Empty state đẹp =====
 @Composable
 fun EmptyState(
     emoji: String,
@@ -683,7 +678,7 @@ fun EmptyState(
             subtitle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            textAlign = TextAlign.Center
         )
         if (buttonText != null && onButton != null) {
             Spacer(Modifier.height(16.dp))
@@ -692,7 +687,6 @@ fun EmptyState(
     }
 }
 
-// ===== Card có animation + press scale =====
 @Composable
 fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -705,7 +699,7 @@ fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
 
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(60)
+        delay(60)
         visible = true
     }
     val alpha by animateFloatAsState(
@@ -723,19 +717,15 @@ fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
         repo = repo,
         modifier = Modifier
             .scale(scale)
-            .graphicsLayerCompat { translationY = offsetY; this.alpha = alpha },
+            .graphicsLayer {
+                translationY = offsetY
+                this.alpha = alpha
+            },
         interactionSource = interactionSource,
         onClick = onClick
     )
 }
 
-// Helper tương thích graphicsLayer
-@Composable
-private fun Modifier.graphicsLayerCompat(block: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit): Modifier {
-    return this.then(Modifier.graphicsLayer(block = block))
-}
-
-// ===== Card ruột =====
 @Composable
 fun RepoCardInner(
     repo: GitHubRepo,
@@ -771,9 +761,7 @@ fun RepoCardInner(
             )
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(
-                    color = colors.first().copy(alpha = 0.3f)
-                )
+                indication = LocalIndication.current
             ) { onClick() }
     ) {
         Column(
@@ -894,7 +882,6 @@ fun RepoCardInner(
     }
 }
 
-// ===== Search bar =====
 @Composable
 fun SearchBar(
     query: String,
@@ -969,7 +956,6 @@ fun SearchBar(
     }
 }
 
-// ===== Nút vuông gradient =====
 @Composable
 fun SquareButton(
     onClick: () -> Unit,
@@ -993,9 +979,7 @@ fun SquareButton(
             .background(Brush.linearGradient(gradient))
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(
-                    color = Color.White.copy(alpha = 0.3f)
-                )
+                indication = LocalIndication.current
             ) { onClick() },
         contentAlignment = Alignment.Center
     ) {
@@ -1003,7 +987,6 @@ fun SquareButton(
     }
 }
 
-// ===== Nút chữ gradient =====
 @Composable
 fun GradientButton(text: String, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -1022,9 +1005,7 @@ fun GradientButton(text: String, onClick: () -> Unit) {
             .background(Brush.linearGradient(listOf(BrandPurple, BrandPink)))
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(
-                    color = Color.White.copy(alpha = 0.3f)
-                )
+                indication = LocalIndication.current
             ) { onClick() }
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
@@ -1038,7 +1019,6 @@ fun GradientButton(text: String, onClick: () -> Unit) {
     }
 }
 
-// ===== API =====
 suspend fun fetchApkRepos(): List<GitHubRepo> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
     val url = "https://api.github.com/users/Automatic-Anywhere/repos?per_page=100"
