@@ -57,7 +57,7 @@ private val BgBottom    = Color(0xFF08061A)
 private val CardBg      = Color(0xFF1E1B3A)
 
 // Repo chứa APK của chính app này (để check update)
-private const val SELF_REPO = "Automatic-Anywhere-Apk"
+private const val SELF_REPO = "Automatic-Anywhere"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
