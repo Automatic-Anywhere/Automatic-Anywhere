@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +12,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,6 +31,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -44,6 +48,9 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 // ===== Bảng màu =====
 private val BrandPurple = Color(0xFF7C4DFF)
@@ -56,7 +63,6 @@ private val BgMid       = Color(0xFF12072B)
 private val BgBottom    = Color(0xFF08061A)
 private val CardBg      = Color(0xFF1E1B3A)
 
-// Repo chứa APK của chính app này (để check update)
 private const val SELF_REPO = "Automatic-Anywhere"
 
 class MainActivity : ComponentActivity() {
@@ -98,6 +104,21 @@ private fun gradientFor(name: String): List<Color> {
         listOf(Color(0xFFE040FB), Color(0xFF7C4DFF))
     )
     return palettes[name.hashCode().and(0x7fffffff) % palettes.size]
+}
+
+// Kiểm tra repo có được cập nhật trong 7 ngày qua không
+private fun isRecentlyUpdated(updatedAt: String?): Boolean {
+    if (updatedAt.isNullOrBlank()) return false
+    return try {
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+        val date = fmt.parse(updatedAt) ?: return false
+        val weekAgo = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -7)
+        }.time
+        date.after(weekAgo)
+    } catch (e: Exception) {
+        false
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,7 +177,6 @@ fun AppRoot() {
                 val (url, fileName, tag) = latest
 
                 if (!allowAnyVersion && repoName.equals(SELF_REPO, true)) {
-                    // So sánh: nếu tag == currentVersion → đã mới nhất
                     val ver = tag.removePrefix("v").removePrefix("V").trim()
                     if (ver == currentVersion) {
                         download = DownloadState(
@@ -199,6 +219,21 @@ fun AppRoot() {
                 Brush.verticalGradient(listOf(BgTop, BgMid, BgBottom))
             )
     ) {
+        // Vòng sáng trang trí phía trên
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(260.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            BrandPurple.copy(alpha = 0.35f),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
@@ -208,8 +243,8 @@ fun AppRoot() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(
                                             Brush.linearGradient(
                                                 listOf(BrandPurple, BrandPink)
@@ -234,13 +269,8 @@ fun AppRoot() {
                             }
                             Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier
-                                        .size(5.dp)
-                                        .clip(CircleShape)
-                                        .background(BrandGreen)
-                                )
-                                Spacer(Modifier.width(4.dp))
+                                PulsingDot()
+                                Spacer(Modifier.width(5.dp))
                                 Text(
                                     "v$currentVersion · Trình cài đặt APK",
                                     fontSize = 10.sp,
@@ -251,7 +281,6 @@ fun AppRoot() {
                         }
                     },
                     actions = {
-                        // Nút vuông refresh
                         SquareButton(
                             onClick = { reload() },
                             gradient = listOf(BrandPurple, BrandPink)
@@ -264,14 +293,13 @@ fun AppRoot() {
                             )
                         }
                         Spacer(Modifier.width(8.dp))
-                        // Nút vuông cập nhật
                         SquareButton(
                             onClick = { startInstall(SELF_REPO, allowAnyVersion = false) },
                             gradient = listOf(BrandBlue, BrandPurple)
                         ) {
                             Icon(
                                 Icons.Default.SystemUpdateAlt,
-                                contentDescription = "Cập nhật app",
+                                contentDescription = "Cập nhật",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -289,7 +317,6 @@ fun AppRoot() {
                     .padding(padding)
                     .fillMaxSize()
             ) {
-                // ===== Thanh tìm kiếm =====
                 SearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -298,50 +325,58 @@ fun AppRoot() {
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 )
 
-                // ===== Nội dung =====
+                // Header số lượng
+                AnimatedVisibility(
+                    visible = !loading && filteredRepos.isNotEmpty(),
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "📦 ${filteredRepos.size} ứng dụng",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Nhấn để cài đặt",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
                 Box(Modifier.fillMaxSize()) {
                     when {
-                        loading -> CircularProgressIndicator(
-                            Modifier
-                                .align(Alignment.Center)
-                                .size(40.dp),
-                            color = BrandPink,
-                            strokeWidth = 3.dp
+                        loading -> ShimmerGrid()
+
+                        error != null -> EmptyState(
+                            emoji = "😵",
+                            title = "Không tải được danh sách",
+                            subtitle = error.orEmpty(),
+                            buttonText = "Thử lại",
+                            onButton = { reload() }
                         )
 
-                        error != null -> Column(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "Không tải được danh sách",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = Color.White
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                error.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = BrandPink
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            GradientButton("Thử lại") { reload() }
-                        }
+                        filteredRepos.isEmpty() && searchQuery.isNotBlank() -> EmptyState(
+                            emoji = "🔍",
+                            title = "Không tìm thấy",
+                            subtitle = "Không có kết quả cho \"$searchQuery\"",
+                            buttonText = "Xoá tìm kiếm",
+                            onButton = { searchQuery = "" }
+                        )
 
-                        filteredRepos.isEmpty() -> {
-                            val msg = if (searchQuery.isBlank())
-                                "Không có repo APK nào"
-                            else
-                                "Không tìm thấy \"$searchQuery\""
-                            Text(
-                                text = msg,
-                                modifier = Modifier.align(Alignment.Center),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        filteredRepos.isEmpty() -> EmptyState(
+                            emoji = "📭",
+                            title = "Chưa có repo APK nào",
+                            subtitle = "Các repo có tên kết thúc bằng \"apk\" sẽ hiện ở đây"
+                        )
 
                         else -> LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
@@ -350,8 +385,11 @@ fun AppRoot() {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(filteredRepos, key = { it.name }) { repo ->
-                                RepoCard(repo = repo) { selected = repo }
+                            items(
+                                items = filteredRepos,
+                                key = { it.name }
+                            ) { repo ->
+                                AnimatedRepoCard(repo = repo) { selected = repo }
                             }
                         }
                     }
@@ -360,7 +398,6 @@ fun AppRoot() {
         }
     }
 
-    // ===== Dialog xác nhận =====
     selected?.let { repo ->
         val colors = gradientFor(repo.name)
         AlertDialog(
@@ -371,14 +408,14 @@ fun AppRoot() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Brush.linearGradient(colors)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             repo.name.firstOrNull()?.uppercase() ?: "?",
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
@@ -423,22 +460,10 @@ fun AppRoot() {
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF2A2650)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("★", color = BrandAmber, fontSize = 13.sp)
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                "${repo.stargazersCount} sao",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallStatBadge("★", "${repo.stargazersCount}", BrandAmber)
+                        if (isRecentlyUpdated(repo.updatedAt)) {
+                            SmallStatBadge("🆕", "Mới cập nhật", BrandGreen)
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -450,7 +475,7 @@ fun AppRoot() {
                 }
             },
             confirmButton = {
-                GradientButton("Tải & Cài") { startInstall(repo.name) }
+                GradientButton("⬇  Tải & Cài") { startInstall(repo.name) }
             },
             dismissButton = {
                 TextButton(
@@ -469,7 +494,6 @@ fun AppRoot() {
         )
     }
 
-    // ===== Dialog trạng thái tải =====
     download?.let { state ->
         AlertDialog(
             onDismissRequest = { },
@@ -503,13 +527,23 @@ fun AppRoot() {
                             color = BrandPink,
                             trackColor = Color(0xFF3A3560)
                         )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "${state.progress}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrandBlue,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Đang tải…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "${state.progress}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = BrandBlue,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             },
@@ -526,91 +560,192 @@ fun AppRoot() {
     }
 }
 
-// ===== Search bar =====
+// ===== Chấm nhấp nháy "online" =====
 @Composable
-fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun PulsingDot() {
+    val transition = rememberInfiniteTransition(label = "pulse")
+    val alpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(800),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "alpha"
+    )
     Box(
-        modifier = modifier
-            .height(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF262347))
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(BrandPurple.copy(alpha = 0.5f), BrandBlue.copy(alpha = 0.5f))
-                ),
-                RoundedCornerShape(14.dp)
-            )
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart
+        Modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(BrandGreen.copy(alpha = alpha))
+    )
+}
+
+// ===== Stat badge nhỏ =====
+@Composable
+fun SmallStatBadge(icon: String, text: String, color: Color) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = color.copy(alpha = 0.15f),
+        modifier = Modifier.border(
+            1.dp,
+            color.copy(alpha = 0.4f),
+            RoundedCornerShape(8.dp)
+        )
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = BrandBlue,
-                modifier = Modifier.size(18.dp)
+            Text(icon, fontSize = 11.sp)
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text,
+                color = color,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
             )
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.weight(1f)) {
-                if (query.isEmpty()) {
-                    Text(
-                        "Tìm repo…",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        fontSize = 13.sp
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        color = Color.White,
-                        fontSize = 14.sp
-                    ),
-                    cursorBrush = SolidColor(BrandPink),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            AnimatedVisibility(
-                visible = query.isNotEmpty(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF3A3560))
-                        .clickable { onQueryChange("") },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Xoá",
-                        tint = Color.White,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
         }
     }
 }
 
-// ===== Card =====
+// ===== Shimmer loading grid =====
 @Composable
-fun RepoCard(repo: GitHubRepo, onClick: () -> Unit) {
+fun ShimmerGrid() {
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val x by transition.animateFloat(
+        initialValue = -2f,
+        targetValue = 3f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shimmerX"
+    )
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFF262347),
+            Color(0xFF3A3560),
+            Color(0xFF262347)
+        ),
+        start = androidx.compose.ui.geometry.Offset(x * 100, 0f),
+        end = androidx.compose.ui.geometry.Offset(x * 100 + 200f, 200f)
+    )
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        contentPadding = PaddingValues(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(6) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(shimmerBrush)
+            )
+        }
+    }
+}
+
+// ===== Empty state đẹp =====
+@Composable
+fun EmptyState(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    buttonText: String? = null,
+    onButton: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(emoji, fontSize = 56.sp)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            subtitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 13.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        if (buttonText != null && onButton != null) {
+            Spacer(Modifier.height(16.dp))
+            GradientButton(buttonText, onButton)
+        }
+    }
+}
+
+// ===== Card có animation + press scale =====
+@Composable
+fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = tween(120),
+        label = "pressScale"
+    )
+
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60)
+        visible = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(280),
+        label = "fadeIn"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 30f,
+        animationSpec = tween(320),
+        label = "slideIn"
+    )
+
+    RepoCardInner(
+        repo = repo,
+        modifier = Modifier
+            .scale(scale)
+            .graphicsLayerCompat { translationY = offsetY; this.alpha = alpha },
+        interactionSource = interactionSource,
+        onClick = onClick
+    )
+}
+
+// Helper tương thích graphicsLayer
+@Composable
+private fun Modifier.graphicsLayerCompat(block: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit): Modifier {
+    return this.then(Modifier.graphicsLayer(block = block))
+}
+
+// ===== Card ruột =====
+@Composable
+fun RepoCardInner(
+    repo: GitHubRepo,
+    modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource,
+    onClick: () -> Unit
+) {
     val colors = gradientFor(repo.name)
+    val isNew = isRecentlyUpdated(repo.updatedAt)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .shadow(8.dp, RoundedCornerShape(18.dp), ambientColor = colors.first())
             .clip(RoundedCornerShape(18.dp))
@@ -632,7 +767,12 @@ fun RepoCard(repo: GitHubRepo, onClick: () -> Unit) {
                 ),
                 shape = RoundedCornerShape(18.dp)
             )
-            .clickable { onClick() }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(
+                    color = colors.first().copy(alpha = 0.3f)
+                )
+            ) { onClick() }
     ) {
         Column(
             modifier = Modifier
@@ -665,18 +805,36 @@ fun RepoCard(repo: GitHubRepo, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.height(2.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Brush.linearGradient(colors))
-                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            "APK",
-                            fontSize = 8.sp,
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Brush.linearGradient(colors))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            Text(
+                                "APK",
+                                fontSize = 8.sp,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        if (isNew) {
+                            Spacer(Modifier.width(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(BrandGreen)
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    "MỚI",
+                                    fontSize = 8.sp,
+                                    color = Color(0xFF00241A),
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -734,20 +892,109 @@ fun RepoCard(repo: GitHubRepo, onClick: () -> Unit) {
     }
 }
 
-// ===== Nút vuông gradient (48x48, bo góc) =====
+// ===== Search bar =====
+@Composable
+fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(46.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF262347).copy(alpha = 0.85f))
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(BrandPurple.copy(alpha = 0.5f), BrandBlue.copy(alpha = 0.5f))
+                ),
+                RoundedCornerShape(14.dp)
+            )
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = BrandBlue,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) {
+                if (query.isEmpty()) {
+                    Text(
+                        "Tìm repo…",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        fontSize = 13.sp
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+                    cursorBrush = SolidColor(BrandPink),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            AnimatedVisibility(
+                visible = query.isNotEmpty(),
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF3A3560))
+                        .clickable { onQueryChange("") },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = "Xoá",
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ===== Nút vuông gradient =====
 @Composable
 fun SquareButton(
     onClick: () -> Unit,
     gradient: List<Color>,
     content: @Composable () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = tween(100),
+        label = "btnScale"
+    )
+
     Box(
         modifier = Modifier
             .size(38.dp)
+            .scale(scale)
             .shadow(4.dp, RoundedCornerShape(10.dp), ambientColor = gradient.first())
             .clip(RoundedCornerShape(10.dp))
             .background(Brush.linearGradient(gradient))
-            .clickable { onClick() },
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(
+                    color = Color.White.copy(alpha = 0.3f)
+                )
+            ) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -757,12 +1004,26 @@ fun SquareButton(
 // ===== Nút chữ gradient =====
 @Composable
 fun GradientButton(text: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = tween(100),
+        label = "gradBtnScale"
+    )
+
     Box(
         modifier = Modifier
-            .height(34.dp)
+            .height(36.dp)
+            .scale(scale)
             .clip(RoundedCornerShape(10.dp))
             .background(Brush.linearGradient(listOf(BrandPurple, BrandPink)))
-            .clickable { onClick() }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(
+                    color = Color.White.copy(alpha = 0.3f)
+                )
+            ) { onClick() }
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -775,11 +1036,10 @@ fun GradientButton(text: String, onClick: () -> Unit) {
     }
 }
 
-// ===== API GitHub =====
+// ===== API =====
 suspend fun fetchApkRepos(): List<GitHubRepo> = withContext(Dispatchers.IO) {
     val client = OkHttpClient()
-    val url = "https://api.github.com/users/Automatic-Anywhere/repos?per_page=100"
-
+    val url = "https://api.github.com/users/Automatic-Anywhere/repos?per_page=100
     val request = Request.Builder()
         .url(url)
         .header("Accept", "application/vnd.github+json")
