@@ -3,6 +3,7 @@ package com.automaticanywhere.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -15,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,11 +75,9 @@ fun RepoGridScreen() {
     LaunchedEffect(Unit) { load() }
 
     fun onRepoClick(repo: GitHubRepo) {
-        // Tránh bấm khi đang tải
         if (download != null) return
 
         scope.launch {
-            // Bước 1: xin quyền cài đặt nếu chưa có
             if (!ApkInstaller.hasInstallPermission(context)) {
                 download = DownloadState(
                     repoName = repo.name,
@@ -202,7 +200,6 @@ fun RepoGridScreen() {
         }
     }
 
-    // Dialog hiển thị trạng thái tải
     download?.let { state ->
         AlertDialog(
             onDismissRequest = { /* không cho đóng khi đang tải */ },
@@ -213,7 +210,7 @@ fun RepoGridScreen() {
                     if (state.progress in 1..99) {
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
-                            progress = state.progress / 100f,
+                            progress = { state.progress / 100f },
                             modifier = Modifier.fillMaxWidth()
                         )
                         Spacer(Modifier.height(6.dp))
@@ -225,7 +222,6 @@ fun RepoGridScreen() {
                 }
             },
             confirmButton = {
-                // Chỉ hiện khi không phải đang tải (progress < 100 hoặc có message lỗi)
                 val canDismiss = state.message?.startsWith("Lỗi") == true ||
                         state.message?.contains("Vui lòng") == true ||
                         state.message?.contains("chưa có bản release") == true
@@ -256,7 +252,6 @@ fun RepoCard(repo: GitHubRepo, onClick: () -> Unit) {
                 .padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Icon placeholder
             Box(
                 modifier = Modifier
                     .size(48.dp)
