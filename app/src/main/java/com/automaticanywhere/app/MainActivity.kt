@@ -794,7 +794,6 @@ suspend fun fetchApkRepos(): List<GitHubRepo> = withContext(Dispatchers.IO) {
         val arr = JSONArray(body)
         val result = mutableListOf<GitHubRepo>()
         for (i in 0 until arr.length()) {
-            val o =
             val o = arr.getJSONObject(i)
             val name = o.optString("name")
             if (name.lowercase().endsWith("apk")) {
