@@ -1036,8 +1036,6 @@ fun RepoCardInner(
                             )
                         }
                         if (isNew) {
-                            Spacer(Modifier.width
-                        if (isNew) {
                             Spacer(Modifier.width(4.dp))
                             Box(
                                 modifier = Modifier
