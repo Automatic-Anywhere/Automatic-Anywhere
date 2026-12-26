@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -24,7 +26,7 @@ android {
             val ksBase64 = System.getenv("KEYSTORE_BASE64")
             if (!ksBase64.isNullOrBlank()) {
                 val ksFile = file("${rootDir}/release-temp.jks")
-                ksFile.writeBytes(java.util.Base64.getDecoder().decode(ksBase64.trim()))
+                ksFile.writeBytes(Base64.getDecoder().decode(ksBase64.trim()))
                 storeFile = ksFile
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "automatic123"
                 keyAlias = System.getenv("KEY_ALIAS") ?: "automaticanywhere"
