@@ -1,3 +1,4 @@
+
 package com.automaticanywhere.app
 
 import android.os.Bundle
@@ -312,120 +313,115 @@ fun AppRoot() {
                 )
         )
 
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = { },
-                    actions = {
-                        SquareButton(
-                            onClick = { reload() },
-                            gradient = listOf(BrandPurple, BrandPink)
-                        ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Tải lại",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent
-                    )
-                )
-            }
-        ) { padding ->
-            Column(
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+            // Hàng trên cùng: chỉ có nút Refresh ở góc phải
+            Row(
                 modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                LogoHeader(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 6.dp)
-                )
-
-                SearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-
-                AnimatedVisibility(
-                    visible = !loading && filteredRepos.isNotEmpty(),
-                    enter = fadeIn(),
-                    exit = fadeOut()
+                SquareButton(
+                    onClick = { reload() },
+                    gradient = listOf(BrandPurple, BrandPink)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "📦 ${filteredRepos.size} ứng dụng",
-                            color = Color.White,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Nhấn để cài đặt",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 11.sp
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Refresh,
+                        contentDescription = "Tải lại",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
+            }
 
-                Box(Modifier.fillMaxSize()) {
-                    when {
-                        loading -> ShimmerGrid()
+            LogoHeader(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 0.dp, bottom = 6.dp)
+            )
 
-                        error != null -> EmptyState(
-                            emoji = "😵",
-                            title = "Không tải được danh sách",
-                            subtitle = error.orEmpty(),
-                            buttonText = "Thử lại",
-                            onButton = { reload() }
-                        )
+            SearchBar(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
 
-                        filteredRepos.isEmpty() && searchQuery.isNotBlank() -> EmptyState(
-                            emoji = "🔍",
-                            title = "Không tìm thấy",
-                            subtitle = "Không có kết quả cho \"$searchQuery\"",
-                            buttonText = "Xoá tìm kiếm",
-                            onButton = { searchQuery = "" }
-                        )
+            AnimatedVisibility(
+                visible = !loading && filteredRepos.isNotEmpty(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "📦 ${filteredRepos.size} ứng dụng",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Nhấn để cài đặt",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
+                }
+            }
 
-                        filteredRepos.isEmpty() -> EmptyState(
-                            emoji = "📭",
-                            title = "Chưa có repo APK nào",
-                            subtitle = "Các repo có tên kết thúc bằng \"apk\" sẽ hiện ở đây"
-                        )
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    loading -> ShimmerGrid()
 
-                        else -> LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
-                            contentPadding = PaddingValues(
-                                start = 10.dp,
-                                end = 10.dp,
-                                top = 10.dp,
-                                bottom = 90.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(
-                                items = filteredRepos,
-                                key = { it.name }
-                            ) { repo ->
-                                AnimatedRepoCard(repo = repo) { selected = repo }
-                            }
+                    error != null -> EmptyState(
+                        emoji = "😵",
+                        title = "Không tải được danh sách",
+                        subtitle = error.orEmpty(),
+                        buttonText = "Thử lại",
+                        onButton = { reload() }
+                    )
+
+                    filteredRepos.isEmpty() && searchQuery.isNotBlank() -> EmptyState(
+                        emoji = "🔍",
+                        title = "Không tìm thấy",
+                        subtitle = "Không có kết quả cho \"$searchQuery\"",
+                        buttonText = "Xoá tìm kiếm",
+                        onButton = { searchQuery = "" }
+                    )
+
+                    filteredRepos.isEmpty() -> EmptyState(
+                        emoji = "📭",
+                        title = "Chưa có repo APK nào",
+                        subtitle = "Các repo có tên kết thúc bằng \"apk\" sẽ hiện ở đây"
+                    )
+
+                    else -> LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(
+                            start = 10.dp,
+                            end = 10.dp,
+                            top = 10.dp,
+                            bottom = 90.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(
+                            items = filteredRepos,
+                            key = { it.name }
+                        ) { repo ->
+                            AnimatedRepoCard(repo = repo) { selected = repo }
                         }
                     }
                 }
@@ -1061,6 +1057,7 @@ fun RepoCardInner(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
+                        text
                         text = repo.name.firstOrNull()?.uppercase() ?: "?",
                         fontSize = 16.sp,
                         color = Color.White,
