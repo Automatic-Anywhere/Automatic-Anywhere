@@ -316,48 +316,7 @@ fun AppRoot() {
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(BrandPurple, BrandPink)
-                                            )
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        "AA",
-                                        fontSize = 11.sp,
-                                        color = Color.White,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    "Automatic-Anywhere",
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp,
-                                    color = Color.White
-                                )
-                            }
-                            Spacer(Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PulsingDot()
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    "v$currentVersion · Trình cài đặt APK",
-                                    fontSize = 10.sp,
-                                    color = BrandGreen,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-                    },
+                    title = { },
                     actions = {
                         SquareButton(
                             onClick = { reload() },
@@ -607,7 +566,6 @@ fun AppRoot() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    // Nếu thông báo là hướng dẫn "chưa cài đặt" → hiện thêm mẹo
                     if (state.message?.contains("CHƯA ĐƯỢC CÀI ĐẶT", true) == true) {
                         Spacer(Modifier.height(8.dp))
                         Box(
@@ -1113,7 +1071,7 @@ fun RepoCardInner(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = repo.name,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = Material
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
