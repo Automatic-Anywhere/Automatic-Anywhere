@@ -1057,7 +1057,6 @@ fun RepoCardInner(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text
                         text = repo.name.firstOrNull()?.uppercase() ?: "?",
                         fontSize = 16.sp,
                         color = Color.White,
