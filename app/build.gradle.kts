@@ -11,17 +11,46 @@ android {
         applicationId = "com.automaticanywhere.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+
+        // Lấy từ biến môi trường CI, fallback về 1 nếu build local
+        val ciVersionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
+        val ciVersionName = System.getenv("VERSION_NAME") ?: "1.0"
+
+        versionCode = ciVersionCode
+        versionName = ciVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            val ksBase64 = System.getenv("KEYSTORE_BASE64")
+            if (!ksBase64.isNullOrBlank()) {
+                val ksFile = file("${rootDir}/release-temp.jks")
+                ksFile.writeBytes(android.util.Base64.decode(ksBase64, android.util.Base64.DEFAULT))
+                storeFile = ksFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "automatic123"
+                keyAlias = System.getenv("KEY_ALIAS") ?: "automaticanywhere"
+                keyPassword = System.getenv("KEY_PASSWORD") ?: "automatic123"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Ký debug bằng cùng keystore release để cài đè bản release không lỗi
+            val ksBase64 = System.getenv("KEYSTORE_BASE64")
+            if (!ksBase64.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (!System.getenv("KEYSTORE_BASE64").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -44,20 +73,18 @@ dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.activity:activity-compose:1.8.2")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("io.coil-kt:coil-compose:2.6.0")
+
     implementation(platform("androidx.compose:compose-bom:2024.02.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
 
-    // HTTP + JSON
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.json:json:20231013")
-
-    // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
+    implementation("io.coil-kt:coil-compose:2.6.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
