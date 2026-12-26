@@ -12,7 +12,6 @@ android {
         minSdk = 24
         targetSdk = 34
 
-        // Lấy từ biến môi trường CI, fallback về 1 nếu build local
         val ciVersionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 1
         val ciVersionName = System.getenv("VERSION_NAME") ?: "1.0"
 
@@ -25,7 +24,7 @@ android {
             val ksBase64 = System.getenv("KEYSTORE_BASE64")
             if (!ksBase64.isNullOrBlank()) {
                 val ksFile = file("${rootDir}/release-temp.jks")
-                ksFile.writeBytes(android.util.Base64.decode(ksBase64, android.util.Base64.DEFAULT))
+                ksFile.writeBytes(java.util.Base64.getDecoder().decode(ksBase64.trim()))
                 storeFile = ksFile
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "automatic123"
                 keyAlias = System.getenv("KEY_ALIAS") ?: "automaticanywhere"
@@ -36,7 +35,6 @@ android {
 
     buildTypes {
         debug {
-            // Ký debug bằng cùng keystore release để cài đè bản release không lỗi
             val ksBase64 = System.getenv("KEYSTORE_BASE64")
             if (!ksBase64.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
