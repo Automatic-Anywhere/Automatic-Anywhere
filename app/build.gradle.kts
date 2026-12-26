@@ -25,8 +25,9 @@ android {
         create("release") {
             val ksBase64 = System.getenv("KEYSTORE_BASE64")
             if (!ksBase64.isNullOrBlank()) {
+                val clean = ksBase64.replace("\\s".toRegex(), "")
                 val ksFile = file("${rootDir}/release-temp.jks")
-                ksFile.writeBytes(Base64.getDecoder().decode(ksBase64.trim()))
+                ksFile.writeBytes(Base64.getDecoder().decode(clean))
                 storeFile = ksFile
                 storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "automatic123"
                 keyAlias = System.getenv("KEY_ALIAS") ?: "automaticanywhere"
