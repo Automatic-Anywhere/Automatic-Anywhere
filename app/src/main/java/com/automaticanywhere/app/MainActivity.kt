@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -69,8 +71,8 @@ private val BgBottom    = Color(0xFF08061A)
 private val CardBg      = Color(0xFF1E1B3A)
 
 private const val SELF_REPO = "Automatic-Anywhere"
+private const val AVATAR_URL = "https://github.com/Automatic-Anywhere.png"
 
-// Trạng thái kiểm tra cập nhật
 enum class UpdateStatus { IDLE, CHECKING, UP_TO_DATE, HAS_UPDATE, ERROR }
 
 data class UpdateInfo(
@@ -168,7 +170,6 @@ fun AppRoot() {
         }
     }
 
-    // ===== Kiểm tra cập nhật phiên bản mới =====
     fun checkForUpdate() {
         if (updateInfo.status == UpdateStatus.CHECKING) return
         scope.launch {
@@ -206,7 +207,6 @@ fun AppRoot() {
         }
     }
 
-    // ===== Tải & cài bản cập nhật đã tìm thấy =====
     fun installUpdate() {
         val info = updateInfo
         if (info.status != UpdateStatus.HAS_UPDATE ||
@@ -384,6 +384,13 @@ fun AppRoot() {
                     .padding(padding)
                     .fillMaxSize()
             ) {
+                // ===== HEADER LOGO + TÊN HỆ SINH THÁI Ở GIỮA =====
+                LogoHeader(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 6.dp)
+                )
+
                 SearchBar(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -468,14 +475,13 @@ fun AppRoot() {
             }
         }
 
-        // ===== NÚT CẬP NHẬT NỔI — GIAO DIỆN MỚI =====
         UpdatePillButton(
             updateInfo = updateInfo,
             currentVersion = currentVersion,
             onClick = {
                 when (updateInfo.status) {
                     UpdateStatus.HAS_UPDATE -> installUpdate()
-                    UpdateStatus.CHECKING -> { /* đang kiểm tra, bỏ qua */ }
+                    UpdateStatus.CHECKING -> { }
                     else -> checkForUpdate()
                 }
             },
@@ -647,7 +653,95 @@ fun AppRoot() {
     }
 }
 
-// ===== NÚT CẬP NHẬT NỔI — GIAO DIỆN MỚI =====
+// ===== HEADER LOGO + TÊN HỆ SINH THÁI Ở GIỮA =====
+@Composable
+fun LogoHeader(modifier: Modifier = Modifier) {
+    // Glow hiệu ứng quanh logo
+    val transition = rememberInfiniteTransition(label = "logoGlow")
+    val glow by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.75f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow"
+    )
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Logo avatar tròn có viền gradient + glow
+        Box(
+            modifier = Modifier
+                .size(84.dp)
+                .shadow(
+                    elevation = 12.dp,
+                    shape = CircleShape,
+                    ambientColor = BrandPurple.copy(alpha = glow),
+                    spotColor = BrandPink.copy(alpha = glow)
+                )
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(BrandPurple, BrandPink, BrandBlue)
+                    )
+                )
+                .padding(3.dp)
+                .clip(CircleShape)
+                .background(CardBg),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = AVATAR_URL,
+                contentDescription = "Logo Automatic-Anywhere",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        // Chữ "Hệ Sinh Thái" nhỏ phía trên
+        Text(
+            text = "HỆ SINH THÁI",
+            color = BrandBlue,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 3.sp
+        )
+
+        Spacer(Modifier.height(2.dp))
+
+        // Chữ "Automatic-Anywhere" to, gradient
+        Text(
+            text = "Automatic-Anywhere",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White
+        )
+
+        Spacer(Modifier.height(4.dp))
+
+        // Gạch chân gradient nhỏ
+        Box(
+            modifier = Modifier
+                .width(60.dp)
+                .height(3.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(BrandPurple, BrandPink, BrandBlue)
+                    )
+                )
+        )
+    }
+}
+
+// ===== NÚT CẬP NHẬT NỔI =====
 @Composable
 fun UpdatePillButton(
     updateInfo: UpdateInfo,
@@ -663,7 +757,6 @@ fun UpdatePillButton(
         label = "pillScale"
     )
 
-    // Xoay icon khi đang check
     val infiniteTransition = rememberInfiniteTransition(label = "spin")
     val rotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -675,7 +768,6 @@ fun UpdatePillButton(
         label = "rotation"
     )
 
-    // Nhấp nháy glow khi có bản mới
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f,
         targetValue = 0.9f,
@@ -691,7 +783,6 @@ fun UpdatePillButton(
     val upToDate = updateInfo.status == UpdateStatus.UP_TO_DATE
     val hasError = updateInfo.status == UpdateStatus.ERROR
 
-    // Màu gradient theo trạng thái
     val gradient: List<Color> = when {
         hasUpdate -> listOf(BrandOrange, BrandPink)
         upToDate -> listOf(BrandGreen, BrandBlue)
@@ -700,7 +791,6 @@ fun UpdatePillButton(
         else -> listOf(BrandBlue, BrandPurple)
     }
 
-    // Text theo trạng thái
     val label: String = when {
         isChecking -> "Đang kiểm tra…"
         hasUpdate -> "Có bản mới · v${updateInfo.latestVersion}"
@@ -709,7 +799,6 @@ fun UpdatePillButton(
         else -> "Kiểm tra cập nhật"
     }
 
-    // Glow border khi có bản mới
     Box(
         modifier = modifier
             .scale(scale)
@@ -756,7 +845,6 @@ fun UpdatePillButton(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.height(24.dp)
         ) {
-            // Icon xoay khi checking; icon khác theo trạng thái
             Box(
                 modifier = Modifier
                     .size(20.dp)
@@ -917,6 +1005,7 @@ fun EmptyState(
 fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+   
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(120),
