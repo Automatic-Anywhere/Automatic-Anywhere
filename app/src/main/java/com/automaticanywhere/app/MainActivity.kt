@@ -175,6 +175,12 @@ fun AppRoot() {
         scope.launch {
             updateInfo = UpdateInfo(status = UpdateStatus.CHECKING)
             try {
+                // Đọc lại version trực tiếp từ PackageManager mỗi lần kiểm tra.
+                // currentVersion chỉ được nạp lúc mở app nên có thể bị cũ sau khi
+                // người dùng cài APK từ trình cài đặt Android rồi quay lại.
+                val installedVersion = ApkInstaller.getInstalledVersionName(context)
+                currentVersion = installedVersion
+
                 val latest = ApkInstaller.findLatestReleaseForUpdate(SELF_REPO)
                 if (latest == null) {
                     updateInfo = UpdateInfo(
@@ -185,7 +191,7 @@ fun AppRoot() {
                 }
                 val (url, fileName, tag) = latest
                 val ver = tag.removePrefix("v").removePrefix("V").trim()
-                if (ver == currentVersion) {
+                if (ver == installedVersion) {
                     updateInfo = UpdateInfo(
                         status = UpdateStatus.UP_TO_DATE,
                         latestVersion = ver
