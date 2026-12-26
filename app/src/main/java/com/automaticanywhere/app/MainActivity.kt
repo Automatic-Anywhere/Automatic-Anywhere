@@ -58,7 +58,6 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-// ===== Bảng màu =====
 private val BrandPurple = Color(0xFF7C4DFF)
 private val BrandPink   = Color(0xFFFF4D9D)
 private val BrandBlue   = Color(0xFF00D4FF)
@@ -384,7 +383,6 @@ fun AppRoot() {
                     .padding(padding)
                     .fillMaxSize()
             ) {
-                // ===== HEADER LOGO + TÊN HỆ SINH THÁI Ở GIỮA =====
                 LogoHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -609,6 +607,25 @@ fun AppRoot() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    // Nếu thông báo là hướng dẫn "chưa cài đặt" → hiện thêm mẹo
+                    if (state.message?.contains("CHƯA ĐƯỢC CÀI ĐẶT", true) == true) {
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(BrandOrange.copy(alpha = 0.15f))
+                                .padding(10.dp)
+                        ) {
+                            Text(
+                                "① Mở Cài đặt → Ứng dụng → Automatic-Anywhere → Gỡ cài đặt\n" +
+                                        "② Quay lại app này và bấm cập nhật lần nữa",
+                                fontSize = 12.sp,
+                                color = BrandAmber,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                     if (state.progress in 1..99) {
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
@@ -644,7 +661,8 @@ fun AppRoot() {
                 val canDismiss = state.message?.startsWith("Lỗi") == true ||
                         state.message?.contains("Vui lòng") == true ||
                         state.message?.contains("chưa có bản release") == true ||
-                        state.message?.contains("mới nhất") == true
+                        state.message?.contains("mới nhất") == true ||
+                        state.message?.contains("CHƯA ĐƯỢC CÀI ĐẶT", true) == true
                 if (canDismiss) {
                     GradientButton("Đóng") { download = null }
                 }
@@ -653,10 +671,8 @@ fun AppRoot() {
     }
 }
 
-// ===== HEADER LOGO + TÊN HỆ SINH THÁI Ở GIỮA =====
 @Composable
 fun LogoHeader(modifier: Modifier = Modifier) {
-    // Glow hiệu ứng quanh logo
     val transition = rememberInfiniteTransition(label = "logoGlow")
     val glow by transition.animateFloat(
         initialValue = 0.35f,
@@ -672,7 +688,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Logo avatar tròn có viền gradient + glow
         Box(
             modifier = Modifier
                 .size(84.dp)
@@ -705,7 +720,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(10.dp))
 
-        // Chữ "Hệ Sinh Thái" nhỏ phía trên
         Text(
             text = "HỆ SINH THÁI",
             color = BrandBlue,
@@ -716,7 +730,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(2.dp))
 
-        // Chữ "Automatic-Anywhere" to, gradient
         Text(
             text = "Automatic-Anywhere",
             fontSize = 22.sp,
@@ -726,7 +739,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(4.dp))
 
-        // Gạch chân gradient nhỏ
         Box(
             modifier = Modifier
                 .width(60.dp)
@@ -741,7 +753,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
     }
 }
 
-// ===== NÚT CẬP NHẬT NỔI =====
 @Composable
 fun UpdatePillButton(
     updateInfo: UpdateInfo,
@@ -1005,7 +1016,6 @@ fun EmptyState(
 fun AnimatedRepoCard(repo: GitHubRepo, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-   
     val scale by animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(120),
