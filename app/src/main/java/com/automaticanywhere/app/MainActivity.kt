@@ -1061,6 +1061,7 @@ fun RepoCardInner(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
+                        text = repo
                         text = repo.name.firstOrNull()?.uppercase() ?: "?",
                         fontSize = 16.sp,
                         color = Color.White,
@@ -1071,7 +1072,7 @@ fun RepoCardInner(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = repo.name,
-                        style = Material
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
