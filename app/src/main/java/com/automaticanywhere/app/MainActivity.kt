@@ -1,4 +1,3 @@
-
 package com.automaticanywhere.app
 
 import android.os.Bundle
@@ -32,7 +31,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -70,18 +68,7 @@ private val BgMid       = Color(0xFF12072B)
 private val BgBottom    = Color(0xFF08061A)
 private val CardBg      = Color(0xFF1E1B3A)
 
-private const val SELF_REPO = "Automatic-Anywhere"
 private const val AVATAR_URL = "https://github.com/Automatic-Anywhere.png"
-
-enum class UpdateStatus { IDLE, CHECKING, UP_TO_DATE, HAS_UPDATE, ERROR }
-
-data class UpdateInfo(
-    val status: UpdateStatus = UpdateStatus.IDLE,
-    val latestVersion: String? = null,
-    val downloadUrl: String? = null,
-    val fileName: String? = null,
-    val error: String? = null
-)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -150,11 +137,8 @@ fun AppRoot() {
     var download by remember { mutableStateOf<DownloadState?>(null) }
     var selected by remember { mutableStateOf<GitHubRepo?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var currentVersion by remember { mutableStateOf("?") }
-    var updateInfo by remember { mutableStateOf(UpdateInfo()) }
 
     LaunchedEffect(Unit) {
-        currentVersion = ApkInstaller.getInstalledVersionName(context)
         loading = true
         try { repos = fetchApkRepos() }
         catch (e: Exception) { error = e.message ?: "Lỗi" }
@@ -167,86 +151,6 @@ fun AppRoot() {
             try { repos = fetchApkRepos() }
             catch (e: Exception) { error = e.message ?: "Lỗi" }
             finally { loading = false }
-        }
-    }
-
-    fun checkForUpdate() {
-        if (updateInfo.status == UpdateStatus.CHECKING) return
-        scope.launch {
-            updateInfo = UpdateInfo(status = UpdateStatus.CHECKING)
-            try {
-                // Đọc lại version trực tiếp từ PackageManager mỗi lần kiểm tra.
-                // currentVersion chỉ được nạp lúc mở app nên có thể bị cũ sau khi
-                // người dùng cài APK từ trình cài đặt Android rồi quay lại.
-                val installedVersion = ApkInstaller.getInstalledVersionName(context)
-                currentVersion = installedVersion
-
-                val latest = ApkInstaller.findLatestReleaseForUpdate(SELF_REPO)
-                if (latest == null) {
-                    updateInfo = UpdateInfo(
-                        status = UpdateStatus.ERROR,
-                        error = "Chưa có bản phát hành"
-                    )
-                    return@launch
-                }
-                val (url, fileName, tag) = latest
-                val ver = tag.removePrefix("v").removePrefix("V").trim()
-                if (ver == installedVersion) {
-                    updateInfo = UpdateInfo(
-                        status = UpdateStatus.UP_TO_DATE,
-                        latestVersion = ver
-                    )
-                } else {
-                    updateInfo = UpdateInfo(
-                        status = UpdateStatus.HAS_UPDATE,
-                        latestVersion = ver,
-                        downloadUrl = url,
-                        fileName = fileName
-                    )
-                }
-            } catch (e: Exception) {
-                updateInfo = UpdateInfo(
-                    status = UpdateStatus.ERROR,
-                    error = e.message ?: "Lỗi kiểm tra"
-                )
-            }
-        }
-    }
-
-    fun installUpdate() {
-        val info = updateInfo
-        if (info.status != UpdateStatus.HAS_UPDATE ||
-            info.downloadUrl == null || info.fileName == null) return
-        if (download != null) return
-        scope.launch {
-            if (!ApkInstaller.hasInstallPermission(context)) {
-                download = DownloadState(
-                    SELF_REPO, 0,
-                    "Vui lòng bật \"Cài đặt ứng dụng không rõ nguồn gốc\", rồi quay lại bấm lại."
-                )
-                ApkInstaller.openInstallPermissionSettings(context)
-                return@launch
-            }
-            try {
-                download = DownloadState(
-                    SELF_REPO, 0,
-                    "Đang tải ${info.fileName}…"
-                )
-                val apkFile = ApkInstaller.downloadApk(
-                    context, info.downloadUrl, info.fileName
-                ) { pct ->
-                    scope.launch { download = download?.copy(progress = pct) }
-                }
-                download = DownloadState(SELF_REPO, 100, "Đang mở trình cài đặt…")
-                ApkInstaller.installApk(context, apkFile)
-                download = null
-                updateInfo = UpdateInfo()
-            } catch (e: Exception) {
-                download = DownloadState(
-                    SELF_REPO, 0,
-                    "Lỗi: ${e.message ?: "không xác định"}"
-                )
-            }
         }
     }
 
@@ -324,7 +228,6 @@ fun AppRoot() {
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Hàng trên cùng: chỉ có nút Refresh ở góc phải
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -417,7 +320,7 @@ fun AppRoot() {
                             start = 10.dp,
                             end = 10.dp,
                             top = 10.dp,
-                            bottom = 90.dp
+                            bottom = 20.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -433,21 +336,6 @@ fun AppRoot() {
                 }
             }
         }
-
-        UpdatePillButton(
-            updateInfo = updateInfo,
-            currentVersion = currentVersion,
-            onClick = {
-                when (updateInfo.status) {
-                    UpdateStatus.HAS_UPDATE -> installUpdate()
-                    UpdateStatus.CHECKING -> { }
-                    else -> checkForUpdate()
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 20.dp)
-        )
     }
 
     selected?.let { repo ->
@@ -568,24 +456,6 @@ fun AppRoot() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (state.message?.contains("CHƯA ĐƯỢC CÀI ĐẶT", true) == true) {
-                        Spacer(Modifier.height(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(BrandOrange.copy(alpha = 0.15f))
-                                .padding(10.dp)
-                        ) {
-                            Text(
-                                "① Mở Cài đặt → Ứng dụng → Automatic-Anywhere → Gỡ cài đặt\n" +
-                                        "② Quay lại app này và bấm cập nhật lần nữa",
-                                fontSize = 12.sp,
-                                color = BrandAmber,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
                     if (state.progress in 1..99) {
                         Spacer(Modifier.height(12.dp))
                         LinearProgressIndicator(
@@ -620,9 +490,7 @@ fun AppRoot() {
             confirmButton = {
                 val canDismiss = state.message?.startsWith("Lỗi") == true ||
                         state.message?.contains("Vui lòng") == true ||
-                        state.message?.contains("chưa có bản release") == true ||
-                        state.message?.contains("mới nhất") == true ||
-                        state.message?.contains("CHƯA ĐƯỢC CÀI ĐẶT", true) == true
+                        state.message?.contains("chưa có bản release") == true
                 if (canDismiss) {
                     GradientButton("Đóng") { download = null }
                 }
@@ -711,159 +579,6 @@ fun LogoHeader(modifier: Modifier = Modifier) {
                 )
         )
     }
-}
-
-@Composable
-fun UpdatePillButton(
-    updateInfo: UpdateInfo,
-    currentVersion: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.93f else 1f,
-        animationSpec = tween(100),
-        label = "pillScale"
-    )
-
-    val infiniteTransition = rememberInfiniteTransition(label = "spin")
-    val rotation by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotation"
-    )
-
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.3f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow"
-    )
-
-    val isChecking = updateInfo.status == UpdateStatus.CHECKING
-    val hasUpdate = updateInfo.status == UpdateStatus.HAS_UPDATE
-    val upToDate = updateInfo.status == UpdateStatus.UP_TO_DATE
-    val hasError = updateInfo.status == UpdateStatus.ERROR
-
-    val gradient: List<Color> = when {
-        hasUpdate -> listOf(BrandOrange, BrandPink)
-        upToDate -> listOf(BrandGreen, BrandBlue)
-        hasError -> listOf(Color(0xFF5C5C7A), Color(0xFF3A3560))
-        isChecking -> listOf(BrandBlue, BrandPurple)
-        else -> listOf(BrandBlue, BrandPurple)
-    }
-
-    val label: String = when {
-        isChecking -> "Đang kiểm tra…"
-        hasUpdate -> "Có bản mới · v${updateInfo.latestVersion}"
-        upToDate -> "Đã là mới nhất"
-        hasError -> updateInfo.error ?: "Kiểm tra lỗi"
-        else -> "Kiểm tra cập nhật"
-    }
-
-    Box(
-        modifier = modifier
-            .scale(scale)
-            .then(
-                if (hasUpdate) {
-                    Modifier.shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(28.dp),
-                        ambientColor = BrandOrange.copy(alpha = glowAlpha),
-                        spotColor = BrandPink.copy(alpha = glowAlpha)
-                    )
-                } else {
-                    Modifier.shadow(
-                        elevation = 6.dp,
-                        shape = RoundedCornerShape(28.dp),
-                        ambientColor = gradient.first().copy(alpha = 0.4f)
-                    )
-                }
-            )
-            .clip(RoundedCornerShape(28.dp))
-            .background(Brush.horizontalGradient(gradient))
-            .then(
-                if (hasUpdate) {
-                    Modifier.border(
-                        width = 2.dp,
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.White.copy(alpha = glowAlpha),
-                                BrandAmber.copy(alpha = glowAlpha)
-                            )
-                        ),
-                        shape = RoundedCornerShape(28.dp)
-                    )
-                } else Modifier
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = LocalIndication.current,
-                enabled = !isChecking
-            ) { onClick() }
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(24.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .rotate(if (isChecking) rotation else 0f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = when {
-                        isChecking -> "⟳"
-                        hasUpdate -> "⬆"
-                        upToDate -> "✓"
-                        hasError -> "⚠"
-                        else -> "⟳"
-                    },
-                    fontSize = 16.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun PulsingDot() {
-    val transition = rememberInfiniteTransition(label = "pulse")
-    val alpha by transition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "alpha"
-    )
-    Box(
-        Modifier
-            .size(6.dp)
-            .clip(CircleShape)
-            .background(BrandGreen.copy(alpha = alpha))
-    )
 }
 
 @Composable
