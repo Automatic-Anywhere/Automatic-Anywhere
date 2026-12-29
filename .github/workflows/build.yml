@@ -26,6 +26,40 @@ jobs:
         with:
           gradle-version: '8.2'
 
+      # Tạo bộ icon launcher từ automatichen.png có sẵn trong res/drawable
+      - name: Generate launcher icons
+        run: |
+          SRC="app/src/main/res/drawable/automatichen.png"
+          if [ ! -f "$SRC" ]; then
+            echo "❌ Không tìm thấy $SRC"
+            exit 1
+          fi
+
+          # Cài ImageMagick nếu chưa có
+          if ! command -v convert &> /dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
+
+          declare -A SIZES=(
+            [mdpi]=48
+            [hdpi]=72
+            [xhdpi]=96
+            [xxhdpi]=144
+            [xxxhdpi]=192
+          )
+
+          for density in "${!SIZES[@]}"; do
+            size=${SIZES[$density]}
+            dir="app/src/main/res/mipmap-${density}"
+            mkdir -p "$dir"
+            convert "$SRC" -resize ${size}x${size} "$dir/ic_launcher.png"
+            convert "$SRC" -resize ${size}x${size} "$dir/ic_launcher_round.png"
+            echo "✅ $dir/ic_launcher.png (${size}x${size})"
+          done
+
+          ls -la app/src/main/res/mipmap-*/
+
       - name: Compute version
         id: ver
         run: |
