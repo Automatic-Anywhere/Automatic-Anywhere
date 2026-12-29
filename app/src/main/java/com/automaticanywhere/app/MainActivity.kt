@@ -9,6 +9,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,13 +40,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -67,8 +68,6 @@ private val BgTop       = Color(0xFF1A0B3D)
 private val BgMid       = Color(0xFF12072B)
 private val BgBottom    = Color(0xFF08061A)
 private val CardBg      = Color(0xFF1E1B3A)
-
-private const val AVATAR_URL = "https://github.com/Automatic-Anywhere.png"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -536,8 +535,8 @@ fun LogoHeader(modifier: Modifier = Modifier) {
                 .background(CardBg),
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = AVATAR_URL,
+            Image(
+                painter = painterResource(id = R.drawable.automatichen),
                 contentDescription = "Logo Automatic-Anywhere",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
